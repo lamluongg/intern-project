@@ -564,6 +564,8 @@ async def _build_admin_overview(
                 ),
                 body=comment.body,
                 created_at=comment.created_at,
+                path=comment.path,
+                line=comment.line,
             )
             for comment in review_comments
         ],

@@ -585,6 +585,55 @@ class GitHubAppClient:
             )
         return response.json()
 
+    async def fetch_commits(
+        self,
+        repo_full_name: str,
+        *,
+        branch: str = "main",
+        per_page: int = 100,
+    ) -> list[dict[str, Any]]:
+        """Fetch commits from a repository branch."""
+        token = await self._get_cached_installation_token()
+        async with self._build_client(token=token) as client:
+            commits = []
+            page = 1
+            while True:
+                response = await client.get(
+                    f"/repos/{repo_full_name}/commits",
+                    params={"sha": branch, "per_page": per_page, "page": page},
+                )
+                if response.status_code != 200:
+                    raise GitHubAppError(
+                        f"Failed to fetch commits: {response.status_code} {response.text}"
+                    )
+                page_commits = response.json()
+                if not page_commits:
+                    break
+                commits.extend(page_commits)
+                if len(page_commits) < per_page:
+                    break
+                page += 1
+            return commits
+
+    async def fetch_compare(
+        self,
+        repo_full_name: str,
+        *,
+        base: str,
+        head: str,
+    ) -> dict[str, Any]:
+        """Fetch compare data between two commits/branches."""
+        token = await self._get_cached_installation_token()
+        async with self._build_client(token=token) as client:
+            response = await client.get(
+                f"/repos/{repo_full_name}/compare/{base}...{head}",
+            )
+            if response.status_code != 200:
+                raise GitHubAppError(
+                    f"Failed to fetch compare: {response.status_code} {response.text}"
+                )
+            return response.json()
+
 
 @lru_cache
 def get_github_app_client() -> GitHubAppClient:

@@ -254,6 +254,8 @@ class AdminReviewComment(CamelModel):
     author: Optional[str]
     body: str
     created_at: datetime
+    path: Optional[str] = None
+    line: Optional[int] = None
 
 
 class AdminEmailTemplate(CamelModel):
@@ -363,4 +365,45 @@ class GitHubInstallationCompleteRequest(CamelModel):
 class GitHubInstallationCompleteResponse(CamelModel):
     installation: AdminGitHubInstallation
     return_path: Optional[str] = None
+
+
+class CommitInfo(CamelModel):
+    sha: str
+    message: str
+    author_name: str
+    author_email: str
+    date: str
+    url: str
+
+
+class RepoCommitsResponse(CamelModel):
+    commits: list[CommitInfo]
+
+
+class FileDiff(CamelModel):
+    filename: str
+    status: str
+    additions: int
+    deletions: int
+    changes: int
+    patch: Optional[str] = None
+    blob_url: Optional[str] = None
+    raw_url: Optional[str] = None
+
+
+class RepoDiffResponse(CamelModel):
+    base_sha: str
+    head_sha: str
+    files: list[FileDiff]
+    total_commits: int
+    ahead_by: int
+    behind_by: int
+    base_commit: Optional[CommitInfo] = None
+    merge_base_commit: Optional[CommitInfo] = None
+
+
+class ReviewCommentCreate(CamelModel):
+    path: Optional[str] = None
+    line: Optional[int] = None
+    body: str
 

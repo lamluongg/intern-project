@@ -112,6 +112,8 @@ export type ReviewComment = {
   author: string | null;
   body: string;
   createdAt: string;
+  path?: string | null;
+  line?: number | null;
 };
 
 export type AdminUser = {

@@ -647,3 +647,94 @@ export async function markInvitationSubmitted(
     submittedAt: response.submitted_at ?? null,
   };
 }
+
+export type CommitInfo = {
+  sha: string;
+  message: string;
+  authorName: string;
+  authorEmail: string;
+  date: string;
+  url: string;
+};
+
+export type RepoCommitsResponse = {
+  commits: CommitInfo[];
+};
+
+export async function fetchRepoCommits(
+  repoId: string,
+  options: ApiRequestOptions = {},
+): Promise<RepoCommitsResponse> {
+  return fetchJson<RepoCommitsResponse>(
+    `/api/repos/${encodeURIComponent(repoId)}/commits`,
+    { ...options },
+  );
+}
+
+export type FileDiff = {
+  filename: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  changes: number;
+  patch?: string | null;
+  blobUrl?: string | null;
+  rawUrl?: string | null;
+};
+
+export type RepoDiffResponse = {
+  baseSha: string;
+  headSha: string;
+  files: FileDiff[];
+  totalCommits: number;
+  aheadBy: number;
+  behindBy: number;
+  baseCommit?: CommitInfo | null;
+  mergeBaseCommit?: CommitInfo | null;
+};
+
+export async function fetchRepoDiff(
+  repoId: string,
+  options: ApiRequestOptions = {},
+): Promise<RepoDiffResponse> {
+  return fetchJson<RepoDiffResponse>(
+    `/api/repos/${encodeURIComponent(repoId)}/diff`,
+    { ...options },
+  );
+}
+
+export type CreateReviewCommentPayload = {
+  path?: string | null;
+  line?: number | null;
+  body: string;
+};
+
+export type ReviewComment = {
+  id: string;
+  invitationId: string;
+  author: string | null;
+  body: string;
+  createdAt: string;
+};
+
+export async function createReviewComment(
+  repoId: string,
+  payload: CreateReviewCommentPayload,
+  options: ApiRequestOptions = {},
+): Promise<ReviewComment> {
+  const { headers, ...init } = options;
+  const mergedHeaders = new Headers(headers ?? {});
+  if (!mergedHeaders.has("Content-Type")) {
+    mergedHeaders.set("Content-Type", "application/json");
+  }
+
+  return fetchJson<ReviewComment>(
+    `/api/repos/${encodeURIComponent(repoId)}/comments`,
+    {
+      ...init,
+      method: "POST",
+      body: JSON.stringify(payload),
+      headers: mergedHeaders,
+    },
+  );
+}
