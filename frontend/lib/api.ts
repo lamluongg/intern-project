@@ -1,4 +1,5 @@
 import type {
+  AIAnalysisResult,
   Assessment,
   CandidateRepo,
   CandidateStartActionResult,
@@ -38,8 +39,16 @@ async function fetchJson<T>(path: string, options: ApiRequestOptions = {}): Prom
   });
 
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Request failed: ${response.status} ${detail}`);
+    let detail: string;
+    try {
+      const json = await response.json();
+      detail = json.detail || JSON.stringify(json);
+    } catch {
+      detail = await response.text();
+    }
+    const error = new Error(`Request failed: ${response.status} ${detail}`);
+    (error as any).status = response.status;
+    throw error;
   }
 
   return (await response.json()) as T;
@@ -475,6 +484,7 @@ export type CreateAssessmentPayload = {
   timeToStartHours: number;
   timeToCompleteHours: number;
   createdBy?: string | null;
+  aiAnalysisPrompt?: string | null;
 };
 
 type AssessmentReadResponse = {
@@ -488,6 +498,7 @@ type AssessmentReadResponse = {
   candidate_email_body: string | null;
   time_to_start: number | string;
   time_to_complete: number | string;
+  ai_analysis_prompt: string | null;
   created_by: string | null;
   created_at: string;
 };
@@ -504,6 +515,7 @@ export async function createAssessment(
     instructions: payload.instructions || null,
     candidate_email_subject: payload.candidateEmailSubject || null,
     candidate_email_body: payload.candidateEmailBody || null,
+    ai_analysis_prompt: payload.aiAnalysisPrompt || null,
     time_to_start: payload.timeToStartHours * 3600,
     time_to_complete: payload.timeToCompleteHours * 3600,
     created_by: payload.createdBy ?? null,
@@ -545,6 +557,7 @@ export async function createAssessment(
     timeToCompleteHours: toHours(assessment.time_to_complete),
     createdBy: assessment.created_by,
     createdAt: assessment.created_at,
+    aiAnalysisPrompt: assessment.ai_analysis_prompt ?? null,
   };
 
   return normalized;
@@ -646,4 +659,150 @@ export async function markInvitationSubmitted(
     startedAt: response.started_at ?? null,
     submittedAt: response.submitted_at ?? null,
   };
+}
+
+export type CommitInfo = {
+  sha: string;
+  message: string;
+  authorName: string;
+  authorEmail: string;
+  date: string;
+  url: string;
+};
+
+export type RepoCommitsResponse = {
+  commits: CommitInfo[];
+};
+
+export async function fetchRepoCommits(
+  repoId: string,
+  options: ApiRequestOptions = {},
+): Promise<RepoCommitsResponse> {
+  return fetchJson<RepoCommitsResponse>(
+    `/api/repos/${encodeURIComponent(repoId)}/commits`,
+    { ...options },
+  );
+}
+
+export type FileDiff = {
+  filename: string;
+  status: string;
+  additions: number;
+  deletions: number;
+  changes: number;
+  patch?: string | null;
+  blobUrl?: string | null;
+  rawUrl?: string | null;
+};
+
+export type RepoDiffResponse = {
+  baseSha: string;
+  headSha: string;
+  files: FileDiff[];
+  totalCommits: number;
+  aheadBy: number;
+  behindBy: number;
+  baseCommit?: CommitInfo | null;
+  mergeBaseCommit?: CommitInfo | null;
+};
+
+export async function fetchRepoDiff(
+  repoId: string,
+  options: ApiRequestOptions = {},
+): Promise<RepoDiffResponse> {
+  return fetchJson<RepoDiffResponse>(
+    `/api/repos/${encodeURIComponent(repoId)}/diff`,
+    { ...options },
+  );
+}
+
+export type CreateReviewCommentPayload = {
+  path?: string | null;
+  line?: number | null;
+  body: string;
+};
+
+export type ReviewComment = {
+  id: string;
+  invitationId: string;
+  author: string | null;
+  body: string;
+  createdAt: string;
+};
+
+export async function createReviewComment(
+  repoId: string,
+  payload: CreateReviewCommentPayload,
+  options: ApiRequestOptions = {},
+): Promise<ReviewComment> {
+  const { headers, ...init } = options;
+  const mergedHeaders = new Headers(headers ?? {});
+  if (!mergedHeaders.has("Content-Type")) {
+    mergedHeaders.set("Content-Type", "application/json");
+  }
+
+  return fetchJson<ReviewComment>(
+    `/api/repos/${encodeURIComponent(repoId)}/comments`,
+    {
+      ...init,
+      method: "POST",
+      body: JSON.stringify(payload),
+      headers: mergedHeaders,
+    },
+  );
+}
+
+export async function fetchAIAnalysis(
+  invitationId: string,
+  options: ApiRequestOptions = {},
+): Promise<AIAnalysisResult> {
+  return fetchJson<AIAnalysisResult>(
+    `/api/invitations/${invitationId}/ai-analysis`,
+    {
+      cache: "no-store",
+      ...options,
+    },
+  );
+}
+
+export async function autoRankCandidates(
+  assessmentId: string,
+  options: ApiRequestOptions = {},
+): Promise<void> {
+  return fetchJson<void>(
+    `/api/assessments/${encodeURIComponent(assessmentId)}/rankings/auto-rank`,
+    {
+      method: "POST",
+      ...options,
+    },
+  );
+}
+
+export async function moveCandidateRank(
+  assessmentId: string,
+  invitationId: string,
+  direction: "up" | "down",
+  options: ApiRequestOptions = {},
+): Promise<void> {
+  return fetchJson<void>(
+    `/api/assessments/${encodeURIComponent(assessmentId)}/rankings/${encodeURIComponent(invitationId)}/move?direction=${direction}`,
+    {
+      method: "POST",
+      ...options,
+    },
+  );
+}
+
+export async function triggerAIAnalysis(
+  invitationId: string,
+  options: ApiRequestOptions = {},
+): Promise<AIAnalysisResult> {
+  return fetchJson<AIAnalysisResult>(
+    `/api/invitations/${invitationId}/ai-analysis`,
+    {
+      method: "POST",
+      cache: "no-store",
+      ...options,
+    },
+  );
 }

@@ -10,8 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { markInvitationSubmitted } from "@/lib/api";
+import { markInvitationSubmitted, fetchRepoCommits, fetchRepoDiff, type CommitInfo, type RepoDiffResponse } from "@/lib/api";
 import { useSupabaseAuth } from "@/providers/supabase-provider";
+import { DiffViewer } from "@/components/review/diff-viewer";
+import { CommitList } from "@/components/review/commit-list";
+import { AIAnalysis } from "@/components/review/ai-analysis";
 
 export default function ReviewWorkspacePage() {
   const params = useParams<{ invitationId: string }>();
@@ -29,6 +32,7 @@ export default function ReviewWorkspacePage() {
   const repo = invitation
     ? state.candidateRepos.find((item) => item.invitationId === invitation.id)
     : null;
+
   const comments = invitation
     ? state.reviewComments.filter((comment) => comment.invitationId === invitation.id)
     : [];
@@ -39,6 +43,49 @@ export default function ReviewWorkspacePage() {
 
   const [markingSubmitted, setMarkingSubmitted] = useState(false);
   const [markError, setMarkError] = useState<string | null>(null);
+  const [commits, setCommits] = useState<CommitInfo[]>([]);
+  const [diff, setDiff] = useState<RepoDiffResponse | null>(null);
+  const [loadingCommits, setLoadingCommits] = useState(false);
+  const [loadingDiff, setLoadingDiff] = useState(false);
+  const [commitsError, setCommitsError] = useState<string | null>(null);
+  const [diffError, setDiffError] = useState<string | null>(null);
+
+  // Fetch commits and diff when repo is available
+  useEffect(() => {
+    if (!repo || !accessToken) return;
+
+    const loadData = async () => {
+      // Load commits
+      setLoadingCommits(true);
+      setCommitsError(null);
+      try {
+        const commitsData = await fetchRepoCommits(repo.id, { accessToken });
+        setCommits(commitsData.commits);
+      } catch (error) {
+        console.error("Failed to fetch commits:", error);
+        const errorMessage = error instanceof Error ? error.message : "Failed to load commits";
+        setCommitsError(errorMessage);
+      } finally {
+        setLoadingCommits(false);
+      }
+
+      // Load diff
+      setLoadingDiff(true);
+      setDiffError(null);
+      try {
+        const diffData = await fetchRepoDiff(repo.id, { accessToken });
+        setDiff(diffData);
+      } catch (error) {
+        console.error("Failed to fetch diff:", error);
+        const errorMessage = error instanceof Error ? error.message : "Failed to load diff";
+        setDiffError(errorMessage);
+      } finally {
+        setLoadingDiff(false);
+      }
+    };
+
+    loadData();
+  }, [repo, accessToken]);
 
   if (!invitation) {
     return null;
@@ -110,6 +157,7 @@ export default function ReviewWorkspacePage() {
         <TabsList>
           <TabsTrigger value="summary">Summary</TabsTrigger>
           <TabsTrigger value="diff">Diff guidance</TabsTrigger>
+          <TabsTrigger value="ai-analysis">Code Analysis</TabsTrigger>
           <TabsTrigger value="feedback">Feedback</TabsTrigger>
         </TabsList>
         <TabsContent value="summary">
@@ -151,35 +199,77 @@ export default function ReviewWorkspacePage() {
           </div>
         </TabsContent>
         <TabsContent value="diff">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Diff guidance</CardTitle>
-              <CardDescription>Embed GitHub compare URLs or cached diff JSON for reviewers.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm text-zinc-600">
-              {repo ? (
-                <>
-                  <p>
-                    Launch compare view:
+          {repo ? (
+            <div className="space-y-6">
+              {loadingDiff || loadingCommits ? (
+                <Card>
+                  <CardContent className="py-8 text-center text-zinc-500">
+                    Loading diff...
+                  </CardContent>
+                </Card>
+              ) : diffError ? (
+                <Card>
+                  <CardContent className="py-8 text-center text-red-600">
+                    {diffError}
                     <br />
                     <Link
-                      className="text-blue-600"
+                      className="text-blue-600 text-sm mt-2 inline-block"
                       href={`https://github.com/${repo.repoFullName}/compare/${repo.seedShaPinned}...main`}
                       target="_blank"
                     >
-                      github.com/{repo.repoFullName}/compare/{repo.seedShaPinned}...main
+                      View on GitHub instead
                     </Link>
-                  </p>
-                  <p>
-                    Token gateway ensures candidates cannot push after submission. Use cached diff metadata to annotate key
-                    files here in future iterations.
-                  </p>
-                </>
+                  </CardContent>
+                </Card>
               ) : (
-                <p>No repository yet. Candidate must start the assessment to generate a private repo.</p>
+                <div className="grid gap-6 lg:grid-cols-[2fr_1fr] items-start">
+                  <div className="min-w-0">
+                    {diff ? (
+                      <DiffViewer
+                        diff={diff}
+                        comments={comments}
+                        repoId={repo.id}
+                        invitationId={activeInvitation.id}
+                        onCommentAdded={() => {
+                          window.location.reload();
+                        }}
+                      />
+                    ) : (
+                      <div className="border border-zinc-200 rounded-lg bg-white p-8 text-center text-zinc-500">
+                        No diff data available
+                      </div>
+                    )}
+                  </div>
+                  <div className="sticky top-6 max-h-[calc(100vh-8rem)] overflow-y-auto">
+                    {loadingCommits ? (
+                      <div className="border border-zinc-200 rounded-lg bg-white p-8 text-center text-zinc-500">
+                        Loading commits...
+                      </div>
+                    ) : commitsError ? (
+                      <div className="border border-zinc-200 rounded-lg bg-white p-8 text-center text-red-600 text-sm">
+                        {commitsError}
+                      </div>
+                    ) : commits.length > 0 ? (
+                      <CommitList commits={commits} />
+                    ) : null}
+                  </div>
+                </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="py-8 text-center text-zinc-500">
+                No repository yet. Candidate must start the assessment to generate a private repo.
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+        <TabsContent value="ai-analysis">
+          <AIAnalysis
+            invitationId={activeInvitation.id}
+            accessToken={accessToken}
+            submittedAt={activeInvitation.submittedAt ?? null}
+          />
         </TabsContent>
         <TabsContent value="feedback">
           <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">

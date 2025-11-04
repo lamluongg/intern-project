@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS assessments (
   created_by uuid,
   created_at timestamptz DEFAULT now()
 );
+ALTER TABLE assessments ADD COLUMN IF NOT EXISTS ai_analysis_prompt text;
 CREATE INDEX IF NOT EXISTS idx_assessments_org_id ON assessments(org_id);
 
 -- Invitations
@@ -92,9 +93,13 @@ CREATE TABLE IF NOT EXISTS invitations (
   sent_at timestamptz DEFAULT now(),
   started_at timestamptz,
   submitted_at timestamptz,
-  expired_at timestamptz
+  expired_at timestamptz,
+  rank integer
 );
 CREATE INDEX IF NOT EXISTS idx_invitations_assessment_id ON invitations(assessment_id);
+ALTER TABLE invitations ADD COLUMN IF NOT EXISTS rank integer;
+CREATE INDEX IF NOT EXISTS idx_invitations_assessment_rank ON invitations(assessment_id, rank);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_invitations_assessment_rank_unique ON invitations(assessment_id, rank) WHERE rank IS NOT NULL;
 
 -- Candidate repositories
 CREATE TABLE IF NOT EXISTS candidate_repos (
@@ -156,6 +161,19 @@ CREATE TABLE IF NOT EXISTS review_feedback (
   created_at timestamptz DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_review_feedback_invitation_id ON review_feedback(invitation_id);
+
+-- AI Analysis Results
+CREATE TABLE IF NOT EXISTS ai_analysis_results (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  invitation_id uuid REFERENCES invitations(id) ON DELETE CASCADE,
+  assessment_id uuid REFERENCES assessments(id) ON DELETE CASCADE,
+  prompt_used text NOT NULL,
+  analysis_result text,
+  status text CHECK (status IN ('pending','completed','failed')) NOT NULL DEFAULT 'pending',
+  error_message text,
+  created_at timestamptz DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_ai_analysis_invitation_id ON ai_analysis_results(invitation_id);
 
 -- Email templates
 CREATE TABLE IF NOT EXISTS email_templates (

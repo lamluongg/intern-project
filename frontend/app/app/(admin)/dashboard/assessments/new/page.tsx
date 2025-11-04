@@ -24,7 +24,12 @@ export default function NewAssessmentPage() {
     timeToCompleteHours: 48,
     candidateEmailSubject: "You're invited to an Afterquery assessment",
     candidateEmailBody: "Hi {candidate_name}, excited to see your work!",
+    aiAnalysisEnabled: true,
+    aiAnalysisPrompt: "",
+    featureChecklist: [] as string[],
+    codeQualityFocus: [] as string[],
   });
+  const [featureInput, setFeatureInput] = useState("");
   const [showSeedForm, setShowSeedForm] = useState(state.seeds.length === 0);
   const [seedFormState, setSeedFormState] = useState({
     repoInput: "",
@@ -204,6 +209,38 @@ export default function NewAssessmentPage() {
           timeToStartHours: Number(formState.timeToStartHours),
           timeToCompleteHours: Number(formState.timeToCompleteHours),
           createdBy: currentAdmin?.id ?? supabaseUser?.id ?? null,
+          aiAnalysisPrompt: formState.aiAnalysisEnabled
+            ? (() => {
+                // Build rubric from structured inputs
+                const parts: string[] = [];
+                
+                if (formState.featureChecklist.length > 0) {
+                  parts.push(
+                    `Feature Checklist:\n${formState.featureChecklist.map((f) => `- ${f}`).join("\n")}`
+                  );
+                }
+                
+                if (formState.codeQualityFocus.length > 0) {
+                  const focusLabels: Record<string, string> = {
+                    architecture: "Architecture & Structure",
+                    "error-handling": "Error Handling",
+                    testing: "Testing",
+                    "best-practices": "Best Practices",
+                  };
+                  parts.push(
+                    `Code Quality Focus:\n${formState.codeQualityFocus
+                      .map((id) => `- ${focusLabels[id] || id}`)
+                      .join("\n")}`
+                  );
+                }
+                
+                if (formState.aiAnalysisPrompt.trim()) {
+                  parts.push(`Custom Criteria:\n${formState.aiAnalysisPrompt.trim()}`);
+                }
+                
+                return parts.length > 0 ? parts.join("\n\n") : null;
+              })()
+            : null,
         },
         { accessToken },
       );
@@ -401,6 +438,172 @@ export default function NewAssessmentPage() {
               />
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Code Analysis Configuration</CardTitle>
+          <CardDescription>
+            Configure automated code analysis. Leave empty to use default analysis (code quality + feature completion).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="flex items-center space-x-2">
+            <input
+              type="checkbox"
+              id="aiAnalysisEnabled"
+              checked={formState.aiAnalysisEnabled}
+              onChange={(event) =>
+                setFormState((prev) => ({ ...prev, aiAnalysisEnabled: event.target.checked }))
+              }
+              className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+            />
+            <Label htmlFor="aiAnalysisEnabled" className="text-sm font-medium cursor-pointer">
+              Enable Code Analysis
+            </Label>
+          </div>
+
+          {formState.aiAnalysisEnabled && (
+            <div className="space-y-6 pl-6 border-l-2 border-zinc-200">
+              <div className="space-y-3">
+                <Label className="text-sm font-medium">Feature Checklist (Optional)</Label>
+                <p className="text-xs text-zinc-500">
+                  Add specific features or requirements to check. These will appear in the analysis checklist.
+                </p>
+                <div className="flex gap-2">
+                  <Input
+                    placeholder="e.g., User authentication"
+                    value={featureInput}
+                    onChange={(event) => setFeatureInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && featureInput.trim()) {
+                        event.preventDefault();
+                        setFormState((prev) => ({
+                          ...prev,
+                          featureChecklist: [...prev.featureChecklist, featureInput.trim()],
+                        }));
+                        setFeatureInput("");
+                      }
+                    }}
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      if (featureInput.trim()) {
+                        setFormState((prev) => ({
+                          ...prev,
+                          featureChecklist: [...prev.featureChecklist, featureInput.trim()],
+                        }));
+                        setFeatureInput("");
+                      }
+                    }}
+                  >
+                    Add
+                  </Button>
+                </div>
+                {formState.featureChecklist.length > 0 && (
+                  <div className="space-y-2">
+                    {formState.featureChecklist.map((feature, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center justify-between rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm"
+                      >
+                        <span>{feature}</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0 text-zinc-500 hover:text-red-600"
+                          onClick={() => {
+                            setFormState((prev) => ({
+                              ...prev,
+                              featureChecklist: prev.featureChecklist.filter((_, i) => i !== index),
+                            }));
+                          }}
+                        >
+                          ×
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <Label className="text-sm font-medium">Code Quality Focus (Optional)</Label>
+                <p className="text-xs text-zinc-500">
+                  Select areas to emphasize in the analysis. All areas will be analyzed by default.
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { id: "architecture", label: "Architecture & Structure" },
+                    { id: "error-handling", label: "Error Handling" },
+                    { id: "testing", label: "Testing" },
+                    { id: "best-practices", label: "Best Practices" },
+                  ].map((area) => (
+                    <div key={area.id} className="flex items-center space-x-2">
+                      <input
+                        type="checkbox"
+                        id={`focus-${area.id}`}
+                        checked={formState.codeQualityFocus.includes(area.id)}
+                        onChange={(event) => {
+                          if (event.target.checked) {
+                            setFormState((prev) => ({
+                              ...prev,
+                              codeQualityFocus: [...prev.codeQualityFocus, area.id],
+                            }));
+                          } else {
+                            setFormState((prev) => ({
+                              ...prev,
+                              codeQualityFocus: prev.codeQualityFocus.filter((id) => id !== area.id),
+                            }));
+                          }
+                        }}
+                        className="h-4 w-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <Label
+                        htmlFor={`focus-${area.id}`}
+                        className="text-sm cursor-pointer text-zinc-700"
+                      >
+                        {area.label}
+                      </Label>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="aiAnalysisPrompt" className="text-sm font-medium">
+                  Custom Rubric (Optional)
+                </Label>
+                <p className="text-xs text-zinc-500">
+                  Add specific analysis criteria or instructions. This will guide the analysis along with the
+                  feature checklist and code quality focus above.
+                </p>
+                <Textarea
+                  id="aiAnalysisPrompt"
+                  value={formState.aiAnalysisPrompt}
+                  onChange={(event) =>
+                    setFormState((prev) => ({ ...prev, aiAnalysisPrompt: event.target.value }))
+                  }
+                  placeholder="e.g., Pay special attention to API design and documentation quality..."
+                  className="min-h-[100px]"
+                />
+              </div>
+
+              <div className="rounded-md bg-blue-50 border border-blue-200 p-3 text-sm text-blue-700">
+                <p className="font-medium mb-1">💡 Tip</p>
+                <p>
+                  Leave all fields empty to use the default analysis (code quality + feature completion from
+                  instructions). The AI will automatically extract features from your instructions and create a
+                  checklist.
+                </p>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 

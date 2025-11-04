@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .database import lifespan
-from .routes import admin, assessments, candidate, github, invitations, orgs, seeds
+from .routes import admin, ai_analysis, assessments, candidate, github, invitations, orgs, rankings, repos, seeds
 
 app = FastAPI(title="Backend API", lifespan=lifespan)
 
@@ -81,6 +81,9 @@ app.include_router(assessments.router)
 app.include_router(invitations.router)
 app.include_router(candidate.router)
 app.include_router(github.router)
+app.include_router(repos.router)
+app.include_router(ai_analysis.router)
+app.include_router(rankings.router)
 
 
 @app.get("/")

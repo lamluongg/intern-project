@@ -45,6 +45,14 @@ type AdminDataAction =
       type: "updateInvitationStatus";
       payload: { invitationId: string; status: Invitation["status"]; submittedAt?: string };
     }
+  | {
+      type: "updateInvitationRank";
+      payload: { invitationId: string; rank: number | null };
+    }
+  | {
+      type: "swapInvitationRanks";
+      payload: { invitationId1: string; invitationId2: string };
+    }
   | { type: "upsertEmailTemplate"; payload: EmailTemplate }
   | { type: "setGitHubInstallation"; payload: GitHubInstallation | null };
 
@@ -105,6 +113,31 @@ function reducer(state: AdminDataState, action: AdminDataAction): AdminDataState
               }
             : invitation,
         ),
+      };
+    case "updateInvitationRank":
+      return {
+        ...state,
+        invitations: state.invitations.map((invitation) =>
+          invitation.id === action.payload.invitationId
+            ? { ...invitation, rank: action.payload.rank }
+            : invitation,
+        ),
+      };
+    case "swapInvitationRanks":
+      const inv1 = state.invitations.find((inv) => inv.id === action.payload.invitationId1);
+      const inv2 = state.invitations.find((inv) => inv.id === action.payload.invitationId2);
+      if (!inv1 || !inv2) return state;
+      return {
+        ...state,
+        invitations: state.invitations.map((invitation) => {
+          if (invitation.id === action.payload.invitationId1) {
+            return { ...invitation, rank: inv2.rank };
+          }
+          if (invitation.id === action.payload.invitationId2) {
+            return { ...invitation, rank: inv1.rank };
+          }
+          return invitation;
+        }),
       };
     case "upsertEmailTemplate": {
       const filtered = state.emailTemplates.filter((template) => {

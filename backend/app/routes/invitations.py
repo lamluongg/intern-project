@@ -98,6 +98,7 @@ async def create_invitations(
                 complete_deadline=invitation.complete_deadline,
                 start_link_token=raw_token,
                 sent_at=invitation.sent_at,
+                rank=invitation.rank,
             )
         )
     await session.commit()
@@ -133,6 +134,7 @@ async def get_invitation(
         started_at=invitation.started_at,
         submitted_at=invitation.submitted_at,
         expired_at=invitation.expired_at,
+        rank=invitation.rank,
     )
 
 

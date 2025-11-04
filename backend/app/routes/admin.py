@@ -451,7 +451,8 @@ async def _build_admin_overview(
     candidate_repos: list[models.CandidateRepo] = []
     for assessment in assessments:
         sorted_invites = sorted(
-            assessment.invitations, key=lambda invite: invite.sent_at, reverse=True
+            assessment.invitations,
+            key=lambda invite: (invite.rank is None, invite.rank or 0, invite.sent_at),
         )
         invitations.extend(sorted_invites)
         for invite in sorted_invites:
@@ -527,6 +528,7 @@ async def _build_admin_overview(
                 candidate_email=invitation.candidate_email,
                 candidate_name=invitation.candidate_name,
                 status=invitation.status.value,
+                rank=invitation.rank,
                 start_deadline=invitation.start_deadline,
                 complete_deadline=invitation.complete_deadline,
                 start_link_token=None,
@@ -564,6 +566,8 @@ async def _build_admin_overview(
                 ),
                 body=comment.body,
                 created_at=comment.created_at,
+                path=comment.path,
+                line=comment.line,
             )
             for comment in review_comments
         ],

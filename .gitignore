@@ -2,3 +2,8 @@ __pycache__/
 .env
 .env.local
 .env.*.local
+.venv/
+*.venv/
+bruh/
+token.txt
+.DS_Store

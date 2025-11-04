@@ -21,6 +21,7 @@ export type Assessment = {
   timeToCompleteHours: number;
   createdBy: string | null;
   createdAt: string;
+  aiAnalysisPrompt?: string | null;
 };
 
 export type InvitationStatus =
@@ -43,6 +44,7 @@ export type Invitation = {
   sentAt: string;
   startedAt?: string | null;
   submittedAt?: string | null;
+  rank?: number | null;
 };
 
 export type CandidateRepo = {
@@ -112,6 +114,8 @@ export type ReviewComment = {
   author: string | null;
   body: string;
   createdAt: string;
+  path?: string | null;
+  line?: number | null;
 };
 
 export type AdminUser = {
@@ -153,4 +157,15 @@ export type EmailTemplate = {
   body: string | null;
   description: string | null;
   updatedAt: string;
+};
+
+export type AIAnalysisResult = {
+  id: string;
+  invitationId: string;
+  assessmentId: string;
+  promptUsed: string;
+  analysisResult: string | null;
+  status: "pending" | "completed" | "failed";
+  errorMessage: string | null;
+  createdAt: string;
 };
