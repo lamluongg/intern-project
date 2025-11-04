@@ -21,6 +21,7 @@ export type Assessment = {
   timeToCompleteHours: number;
   createdBy: string | null;
   createdAt: string;
+  aiAnalysisPrompt?: string | null;
 };
 
 export type InvitationStatus =
@@ -155,4 +156,15 @@ export type EmailTemplate = {
   body: string | null;
   description: string | null;
   updatedAt: string;
+};
+
+export type AIAnalysisResult = {
+  id: string;
+  invitationId: string;
+  assessmentId: string;
+  promptUsed: string;
+  analysisResult: string | null;
+  status: "pending" | "completed" | "failed";
+  errorMessage: string | null;
+  createdAt: string;
 };

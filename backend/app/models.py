@@ -174,6 +174,7 @@ class Assessment(Base, TimestampMixin):
     time_to_start: Mapped[timedelta] = mapped_column(Interval, nullable=False)
     time_to_complete: Mapped[timedelta] = mapped_column(Interval, nullable=False)
     created_by: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True), nullable=True)
+    ai_analysis_prompt: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     org: Mapped[Org] = relationship()
     seed: Mapped[Seed] = relationship(back_populates="assessments")
@@ -229,6 +230,7 @@ class Invitation(Base):
     access_tokens: Mapped[list["AccessToken"]] = relationship(back_populates="invitation")
     submissions: Mapped[list["Submission"]] = relationship(back_populates="invitation")
     review_comments: Mapped[list["ReviewComment"]] = relationship(back_populates="invitation")
+    ai_analysis_results: Mapped[list["AIAnalysisResult"]] = relationship()
     review_feedback: Mapped[list["ReviewFeedback"]] = relationship(back_populates="invitation")
     email_events: Mapped[list["EmailEvent"]] = relationship(back_populates="invitation")
 
@@ -331,6 +333,39 @@ class ReviewComment(Base, TimestampMixin):
     )
 
     invitation: Mapped[Invitation] = relationship(back_populates="review_comments")
+
+
+class AIAnalysisStatus(str, enum.Enum):
+    pending = "pending"
+    completed = "completed"
+    failed = "failed"
+
+    def __str__(self) -> str:
+        return self.value
+
+
+class AIAnalysisResult(Base, TimestampMixin):
+    __tablename__ = "ai_analysis_results"
+    __table_args__ = (Index("idx_ai_analysis_invitation_id", "invitation_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    invitation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("invitations.id", ondelete="CASCADE"), nullable=False
+    )
+    assessment_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("assessments.id", ondelete="CASCADE"), nullable=False
+    )
+    prompt_used: Mapped[str] = mapped_column(Text, nullable=False)
+    analysis_result: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[AIAnalysisStatus] = mapped_column(
+        Enum(AIAnalysisStatus, native_enum=False, validate_strings=True), nullable=False, default=AIAnalysisStatus.pending
+    )
+    error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    invitation: Mapped[Invitation] = relationship(back_populates="ai_analysis_results")
+    assessment: Mapped[Assessment] = relationship()
 
 
 class ReviewFeedback(Base, TimestampMixin):

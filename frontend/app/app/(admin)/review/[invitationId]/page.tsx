@@ -14,6 +14,7 @@ import { markInvitationSubmitted, fetchRepoCommits, fetchRepoDiff, type CommitIn
 import { useSupabaseAuth } from "@/providers/supabase-provider";
 import { DiffViewer } from "@/components/review/diff-viewer";
 import { CommitList } from "@/components/review/commit-list";
+import { AIAnalysis } from "@/components/review/ai-analysis";
 
 export default function ReviewWorkspacePage() {
   const params = useParams<{ invitationId: string }>();
@@ -156,6 +157,7 @@ export default function ReviewWorkspacePage() {
         <TabsList>
           <TabsTrigger value="summary">Summary</TabsTrigger>
           <TabsTrigger value="diff">Diff guidance</TabsTrigger>
+          <TabsTrigger value="ai-analysis">Code Analysis</TabsTrigger>
           <TabsTrigger value="feedback">Feedback</TabsTrigger>
         </TabsList>
         <TabsContent value="summary">
@@ -261,6 +263,13 @@ export default function ReviewWorkspacePage() {
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+        <TabsContent value="ai-analysis">
+          <AIAnalysis
+            invitationId={activeInvitation.id}
+            accessToken={accessToken}
+            submittedAt={activeInvitation.submittedAt ?? null}
+          />
         </TabsContent>
         <TabsContent value="feedback">
           <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">

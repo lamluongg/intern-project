@@ -54,6 +54,7 @@ async def create_assessment(
         time_to_start=payload.time_to_start,
         time_to_complete=payload.time_to_complete,
         created_by=payload.created_by if payload.created_by else current_session.user.id,
+        ai_analysis_prompt=payload.ai_analysis_prompt,
     )
     session.add(assessment)
     await session.commit()

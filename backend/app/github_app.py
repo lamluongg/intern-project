@@ -634,6 +634,96 @@ class GitHubAppClient:
                 )
             return response.json()
 
+    async def fetch_repo_contents(
+        self,
+        repo_full_name: str,
+        *,
+        branch: str = "main",
+        max_size: int = 100 * 1024,  # 100KB default limit
+    ) -> dict[str, str]:
+        """Fetch all text files from a repository recursively.
+        
+        Returns a dict mapping file paths to their content.
+        Skips binary files and enforces a total size limit.
+        """
+        token = await self._get_cached_installation_token()
+        contents: dict[str, str] = {}
+        total_size = 0
+        
+        async with self._build_client(token=token) as client:
+            # Get the branch SHA
+            branch_response = await client.get(f"/repos/{repo_full_name}/branches/{branch}")
+            if branch_response.status_code != 200:
+                raise GitHubAppError(f"Failed to fetch branch: {branch_response.status_code}")
+            branch_data = branch_response.json()
+            commit_sha = branch_data.get("commit", {}).get("sha")
+            if not commit_sha:
+                raise GitHubAppError("Failed to get commit SHA from branch")
+            
+            # Get the commit to get the tree SHA
+            commit_response = await client.get(f"/repos/{repo_full_name}/git/commits/{commit_sha}")
+            if commit_response.status_code != 200:
+                raise GitHubAppError(f"Failed to fetch commit: {commit_response.status_code}")
+            commit_data = commit_response.json()
+            tree_sha = commit_data.get("tree", {}).get("sha")
+            if not tree_sha:
+                raise GitHubAppError("Failed to get tree SHA from commit")
+            
+            # Get the tree recursively
+            tree_response = await client.get(
+                f"/repos/{repo_full_name}/git/trees/{tree_sha}?recursive=1"
+            )
+            if tree_response.status_code != 200:
+                raise GitHubAppError(f"Failed to fetch tree: {tree_response.status_code}")
+            tree_data = tree_response.json()
+            
+            # Process all items in the tree
+            for item in tree_data.get("tree", []):
+                if item.get("type") != "blob":
+                    continue  # Skip directories
+                
+                size = item.get("size", 0)
+                if total_size + size > max_size:
+                    continue
+                if size > 50 * 1024:  # Skip files > 50KB
+                    continue
+                
+                file_path = item.get("path", "")
+                if not file_path:
+                    continue
+                
+                # Skip binary/common non-code files
+                if any(file_path.lower().endswith(ext) for ext in [
+                    ".png", ".jpg", ".jpeg", ".gif", ".svg", ".ico",
+                    ".pdf", ".zip", ".tar", ".gz",
+                    ".woff", ".woff2", ".ttf", ".eot",
+                    ".exe", ".dll", ".so", ".dylib",
+                ]):
+                    continue
+                
+                # Fetch file content
+                blob_sha = item.get("sha")
+                if not blob_sha:
+                    continue
+                
+                blob_response = await client.get(
+                    f"/repos/{repo_full_name}/git/blobs/{blob_sha}"
+                )
+                if blob_response.status_code == 200:
+                    blob_data = blob_response.json()
+                    if blob_data.get("encoding") == "base64":
+                        try:
+                            import base64
+                            content = base64.b64decode(
+                                blob_data.get("content", "")
+                            ).decode("utf-8", errors="ignore")
+                            contents[file_path] = content
+                            total_size += size
+                        except Exception:
+                            pass  # Skip files that can't be decoded
+        
+        return contents
+
 
 @lru_cache
 def get_github_app_client() -> GitHubAppClient:

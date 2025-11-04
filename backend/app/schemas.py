@@ -93,6 +93,7 @@ class AssessmentCreate(BaseModel):
     time_to_start: timedelta
     time_to_complete: timedelta
     created_by: Optional[UUID]
+    ai_analysis_prompt: Optional[str] = None
 
 
 class AssessmentRead(AssessmentCreate):
@@ -406,4 +407,15 @@ class ReviewCommentCreate(CamelModel):
     path: Optional[str] = None
     line: Optional[int] = None
     body: str
+
+
+class AIAnalysisResult(CamelModel):
+    id: str
+    invitationId: str
+    assessmentId: str
+    promptUsed: str
+    analysisResult: Optional[str]
+    status: str
+    errorMessage: Optional[str]
+    createdAt: datetime
 
