@@ -44,6 +44,7 @@ export type Invitation = {
   sentAt: string;
   startedAt?: string | null;
   submittedAt?: string | null;
+  rank?: number | null;
 };
 
 export type CandidateRepo = {

@@ -93,9 +93,13 @@ CREATE TABLE IF NOT EXISTS invitations (
   sent_at timestamptz DEFAULT now(),
   started_at timestamptz,
   submitted_at timestamptz,
-  expired_at timestamptz
+  expired_at timestamptz,
+  rank integer
 );
 CREATE INDEX IF NOT EXISTS idx_invitations_assessment_id ON invitations(assessment_id);
+ALTER TABLE invitations ADD COLUMN IF NOT EXISTS rank integer;
+CREATE INDEX IF NOT EXISTS idx_invitations_assessment_rank ON invitations(assessment_id, rank);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_invitations_assessment_rank_unique ON invitations(assessment_id, rank) WHERE rank IS NOT NULL;
 
 -- Candidate repositories
 CREATE TABLE IF NOT EXISTS candidate_repos (

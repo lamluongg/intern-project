@@ -3,6 +3,7 @@
 __all__ = [
     "admin",
     "ai_analysis",
+    "rankings",
     "assessments",
     "candidate",
     "github",

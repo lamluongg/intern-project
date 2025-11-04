@@ -123,6 +123,7 @@ class InvitationRead(BaseModel):
     complete_deadline: Optional[datetime]
     start_link_token: str
     sent_at: datetime
+    rank: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -176,6 +177,7 @@ class InvitationDetail(BaseModel):
     started_at: Optional[datetime]
     submitted_at: Optional[datetime]
     expired_at: Optional[datetime]
+    rank: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -237,6 +239,7 @@ class AdminInvitation(CamelModel):
     sent_at: datetime
     started_at: Optional[datetime]
     submitted_at: Optional[datetime]
+    rank: Optional[int] = None
 
 
 class AdminCandidateRepo(CamelModel):

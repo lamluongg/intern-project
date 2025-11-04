@@ -183,7 +183,10 @@ class Assessment(Base, TimestampMixin):
 
 class Invitation(Base):
     __tablename__ = "invitations"
-    __table_args__ = (Index("idx_invitations_assessment_id", "assessment_id"),)
+    __table_args__ = (
+        Index("idx_invitations_assessment_id", "assessment_id"),
+        Index("idx_invitations_assessment_rank", "assessment_id", "rank"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
@@ -222,6 +225,7 @@ class Invitation(Base):
     expired_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    rank: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     assessment: Mapped[Assessment] = relationship(back_populates="invitations")
     candidate_repo: Mapped[Optional["CandidateRepo"]] = relationship(

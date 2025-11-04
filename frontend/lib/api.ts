@@ -765,6 +765,34 @@ export async function fetchAIAnalysis(
   );
 }
 
+export async function autoRankCandidates(
+  assessmentId: string,
+  options: ApiRequestOptions = {},
+): Promise<void> {
+  return fetchJson<void>(
+    `/api/assessments/${encodeURIComponent(assessmentId)}/rankings/auto-rank`,
+    {
+      method: "POST",
+      ...options,
+    },
+  );
+}
+
+export async function moveCandidateRank(
+  assessmentId: string,
+  invitationId: string,
+  direction: "up" | "down",
+  options: ApiRequestOptions = {},
+): Promise<void> {
+  return fetchJson<void>(
+    `/api/assessments/${encodeURIComponent(assessmentId)}/rankings/${encodeURIComponent(invitationId)}/move?direction=${direction}`,
+    {
+      method: "POST",
+      ...options,
+    },
+  );
+}
+
 export async function triggerAIAnalysis(
   invitationId: string,
   options: ApiRequestOptions = {},
